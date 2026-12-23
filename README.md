@@ -1,12 +1,12 @@
-# FiveM Enhanced Pterodactyl Egg (v2.1)
+# FiveM Enhanced Pterodactyl Egg (v2.2)
 
-Custom Pterodactyl egg (`egg-fivem-enhanced-v2.1-gamebuild-fix.json`) for FiveM Enhanced FXServer with an `fd 4` workaround (`4</dev/null`) and default game build (removes forced Legacy game build).
+Custom Pterodactyl egg (`egg-fivem-enhanced-v2.2-e1099-fix.json`) for FiveM Enhanced FXServer with an `fd 4` workaround (`4</dev/null`) and default game build (removes forced Legacy game build).
 
 > **Status:** Untested on a running FXServer. Verify startup and config parsing on a staging node before production use.
 
 ## Files
 
-- `egg-fivem-enhanced-v2.1-gamebuild-fix.json` — Pterodactyl v2 egg export (`ghcr.io/ptero-eggs/yolks:debian`).
+- `egg-fivem-enhanced-v2.2-e1099-fix.json` — Pterodactyl v2 egg export (`ghcr.io/ptero-eggs/yolks:debian`).
 
 ## Key Variables & Allocations
 
