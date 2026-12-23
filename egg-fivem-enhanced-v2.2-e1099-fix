@@ -1,135 +1,135 @@
 {
-    "_comment": "Custom revision of the supplied FiveM Enhanced egg. Original author listed below.",
-    "meta": {
-        "version": "PTDL_v2",
-        "update_url": null
+  "_comment": "Enhanced-only custom revision. Removes Legacy citizen_dir startup override and RedM option; retains visible installer progress, error reporting, server-volume temporary storage, executable permission correction, and fd 4 workaround.",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-12-23T15:00:00+01:00",
+  "name": "FiveM for GTA V Enhanced - PTDL v2.2 (E1099 + Progress)",
+  "author": "parker@parkervcp.com",
+  "description": "FiveM for GTA V Enhanced Linux egg. Uses the Enhanced cfx-server binary and Enhanced runtime layout, with visible download/extraction progress, explicit error reporting, persistent-volume temporary storage, executable permission correction, txAdmin support, and the fd 4 E1099 workaround. Does not include Legacy citizen_dir override or RedM mode.",
+  "features": null,
+  "tags": [
+    "fivem"
+  ],
+  "docker_images": {
+    "ghcr.io/ptero-eggs/yolks:debian": "ghcr.io/ptero-eggs/yolks:debian"
+  },
+  "file_denylist": [],
+  "startup": "/home/container/alpine/lib/ld-musl-x86_64.so.1 --library-path \"/home/container/alpine/lib/:/home/container/alpine/usr/lib/\" -- /home/container/alpine/opt/cfx-server/cfx-server +set sv_licenseKey \"{{FIVEM_LICENSE}}\" +set steam_webApiKey \"{{STEAM_WEBAPIKEY}}\" +set sv_maxclients \"{{MAX_PLAYERS}}\" $( [ \"$TXADMIN_ENABLE\" = \"1\" ] || printf %s '+exec server.cfg' ) 4</dev/null",
+  "config": {
+    "files": "{\"server.cfg\":{\"parser\":\"file\",\"find\":{\"endpoint_add_tcp\":\"endpoint_add_tcp \\\"0.0.0.0:{{server.build.default.port}}\\\"\",\"endpoint_add_udp\":\"endpoint_add_udp \\\"0.0.0.0:{{server.build.default.port}}\\\"\",\"sv_hostname\":\"sv_hostname \\\"{{server.build.env.SERVER_HOSTNAME}}\\\"\",\"set sv_licenseKey\":\"set sv_licenseKey \\\"{{server.build.env.FIVEM_LICENSE}}\\\"\",\"set steam_webApiKey\":\"set steam_webApiKey \\\"{{server.build.env.STEAM_WEBAPIKEY}}\\\"\",\"sv_maxclients\":\"sv_maxclients \\\"{{server.build.env.MAX_PLAYERS}}\\\"\"}}}",
+    "startup": "{\"done\":[\"All ready!\",\"succeeded. Welcome!\"]}",
+    "logs": null,
+    "stop": "quit"
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -Eeuo pipefail\n\nSTART_EPOCH=$(date +%s)\nTMP=\"\"\nCURRENT_STAGE=\"initialization\"\n\nlog() { printf '[%s] %s\\n' \"$(date '+%H:%M:%S')\" \"$*\"; }\ninfo() { printf '[INFO] %s\\n' \"$*\"; }\nok() { printf '[OK] %s\\n' \"$*\"; }\nfail() { printf '[ERROR] %s\\n' \"$*\" >&2; }\nelapsed() { local s=$(( $(date +%s) - START_EPOCH )); printf '%02d:%02d:%02d' $((s/3600)) $(((s%3600)/60)) $((s%60)); }\n\non_error() {\n    local line=\"$1\" command=\"$2\" code=\"$3\"\n    trap - ERR\n    fail \"Installation failed during: ${CURRENT_STAGE}\"\n    fail \"Failed at script line ${line} (exit code ${code}).\"\n    fail \"Command: ${command}\"\n    fail \"Elapsed time: $(elapsed)\"\n    fail \"The installer stopped; review the messages above.\"\n    exit \"$code\"\n}\ncleanup() {\n    local code=$?\n    if [[ -n \"${TMP}\" && -d \"${TMP}\" ]]; then\n        log \"Cleaning temporary installation files...\"\n        rm -rf -- \"$TMP\" || fail \"Could not completely remove temporary directory: $TMP\"\n        log \"Temporary files removed.\"\n    fi\n    if [[ \"$code\" -eq 0 ]]; then\n        log \"============================================================\"\n        log \" FiveM Enhanced installation completed successfully.\"\n        log \" Total time: $(elapsed)\"\n        log \"============================================================\"\n    else\n        log \"============================================================\"\n        log \" FiveM Enhanced installation FAILED (exit ${code}).\"\n        log \" Total time: $(elapsed)\"\n        log \"============================================================\"\n    fi\n    return \"$code\"\n}\ntrap 'on_error \"$LINENO\" \"$BASH_COMMAND\" \"$?\"' ERR\ntrap cleanup EXIT\n\ncd /mnt/server\nmkdir -p resources logs\n\nCURRENT_STAGE=\"preparing installation\"\nlog \"[1/7] Preparing installation environment...\"\nexport DEBIAN_FRONTEND=noninteractive\napt-get update\napt-get install -y --no-install-recommends ca-certificates curl git tar xz-utils pv\nok \"Required tools are installed.\"\n\nCURRENT_STAGE=\"downloading FiveM Enhanced archive\"\nlog \"[2/7] Downloading FiveM Enhanced server archive...\"\ninfo \"Download URL: ${DOWNLOAD_URL}\"\nTMP=$(mktemp -d /mnt/server/.fivem-install.XXXXXX)\nARCHIVE=\"$TMP/server.tar.xz\"\ncurl -fL --show-error --progress-bar --proto '=https' --retry 3 \"$DOWNLOAD_URL\" -o \"$ARCHIVE\"\ntest -s \"$ARCHIVE\"\nARCHIVE_SIZE=$(stat -c '%s' \"$ARCHIVE\")\ninfo \"Downloaded archive size: $(du -h \"$ARCHIVE\" | awk '{print $1}')\"\n\nCURRENT_STAGE=\"extracting FiveM Enhanced archive\"\nlog \"[3/7] Extracting FiveM archive (progress tracks compressed archive data read)...\"\n# Extract directly into the persistent server volume; do not use the small /tmp tmpfs.\npv -pterab -s \"$ARCHIVE_SIZE\" \"$ARCHIVE\" | tar -xJf - -C /mnt/server\nok \"Archive extraction command completed.\"\n\nCURRENT_STAGE=\"setting FXServer executable permissions\"\nlog \"[4/7] Setting and validating FXServer runtime permissions...\"\nLOADER=\"/mnt/server/alpine/lib/ld-musl-x86_64.so.1\"\nFXSERVER=\"/mnt/server/alpine/opt/cfx-server/cfx-server\"\ntest -f \"$LOADER\"\ntest -f \"$FXSERVER\"\n# Some artifact/archive extraction paths result in the main binary losing its execute bit.\nchmod 755 \"$LOADER\" \"$FXSERVER\"\ntest -x \"$LOADER\"\ntest -x \"$FXSERVER\"\nok \"Alpine musl loader is present and executable.\"\nok \"FXServer binary is present and executable (mode $(stat -c '%a' \"$FXSERVER\")).\"\n\nCURRENT_STAGE=\"downloading cfx-server-data\"\nlog \"[5/7] Downloading default FiveM resources...\"\ngit clone --quiet --depth 1 https://github.com/citizenfx/cfx-server-data.git \"$TMP/data\"\nok \"cfx-server-data downloaded.\"\n\nCURRENT_STAGE=\"installing resources and server configuration\"\nlog \"[6/7] Installing resources and server configuration...\"\nmkdir -p /mnt/server/resources /mnt/server/logs\ncp -an \"$TMP/data/resources/.\" /mnt/server/resources/\nok \"Default resources copied (existing files preserved).\"\nif [[ ! -e /mnt/server/server.cfg ]]; then\n    curl -fsSL --retry 3 https://raw.githubusercontent.com/ptero-eggs/game-eggs/main/gta/fivem/server.cfg -o \"$TMP/default.cfg\"\n    test -s \"$TMP/default.cfg\"\n    GAME_TYPE=gta5\n    printf '\\nset gamename %s\\n' \"$GAME_TYPE\" >> \"$TMP/default.cfg\"\n    mv \"$TMP/default.cfg\" /mnt/server/server.cfg\n    ok \"Default GTA V Enhanced server.cfg created.\"\nelse\n    info \"Existing server.cfg found; leaving it unchanged.\"\nfi\n\nCURRENT_STAGE=\"final validation\"\nlog \"[7/7] Running final installation checks...\"\nCFX_DIR=\"/mnt/server/alpine/opt/cfx-server\"\ntest -x \"$LOADER\"\ntest -x \"$FXSERVER\"\n# The Enhanced Linux artifact layout uses coreclr_server and system_resources;\n# it does not have the Legacy-style top-level citizen/ directory.\ntest -d \"$CFX_DIR/coreclr_server\"\ntest -d \"$CFX_DIR/system_resources\"\ntest -f \"$CFX_DIR/system_resources/txadmin/core/index.js\"\ntest -s /mnt/server/server.cfg\nok \"Enhanced runtime, CoreCLR runtime, system resources, txAdmin and server.cfg checks passed.\"\nlog \"Installation stages completed; temporary files will now be removed.\"\n",
+      "container": "ghcr.io/ptero-eggs/yolks:debian",
+      "entrypoint": "bash"
+    }
+  },
+  "variables": [
+    {
+      "env_variable": "FIVEM_LICENSE",
+      "name": "FiveM license",
+      "default_value": "",
+      "description": "Server key from https://portal.cfx.re/",
+      "rules": "required|string",
+      "user_viewable": true,
+      "user_editable": true,
+      "field_type": "text"
     },
-    "exported_at": "2026-12-22T10:23:37+01:00",
-    "name": "FiveM Enhanced - Egg v2.2 (E1099 fix)",
-    "author": "parker@parkervcp.com",
-    "description": "Custom egg v2.1 for FiveM Enhanced with fd 4 workaround. Based on the supplied export. Removes forced Legacy game build so Enhanced uses its default. Not tested on a running FXServer. Uses absolute Pterodactyl container paths to address txAdmin E1099.",
-    "features": null,
-    "tags": [
-        "fivem"
-    ],
-    "docker_images": {
-        "ghcr.io/ptero-eggs/yolks:debian": "ghcr.io/ptero-eggs/yolks:debian"
+    {
+      "env_variable": "MAX_PLAYERS",
+      "name": "Max Players",
+      "default_value": "48",
+      "description": "Player limit",
+      "rules": "required|integer|between:1,48",
+      "user_viewable": true,
+      "user_editable": true,
+      "field_type": "text"
     },
-    "file_denylist": [],
-    "startup": "/home/container/alpine/lib/ld-musl-x86_64.so.1 --library-path \"/home/container/alpine/lib/:/home/container/alpine/usr/lib/\" -- /home/container/alpine/opt/cfx-server/cfx-server +set citizen_dir \"/home/container/alpine/opt/cfx-server/citizen/\" +set sv_licenseKey \"{{FIVEM_LICENSE}}\" +set steam_webApiKey \"{{STEAM_WEBAPIKEY}}\" +set sv_maxclients \"{{MAX_PLAYERS}}\" $( [ \"$TXADMIN_ENABLE\" = \"1\" ] || printf %s '+exec server.cfg' ) 4</dev/null",
-    "config": {
-        "files": "{\"server.cfg\":{\"parser\":\"file\",\"find\":{\"endpoint_add_tcp\":\"endpoint_add_tcp \\\"0.0.0.0:{{server.build.default.port}}\\\"\",\"endpoint_add_udp\":\"endpoint_add_udp \\\"0.0.0.0:{{server.build.default.port}}\\\"\",\"sv_hostname\":\"sv_hostname \\\"{{server.build.env.SERVER_HOSTNAME}}\\\"\",\"set sv_licenseKey\":\"set sv_licenseKey \\\"{{server.build.env.FIVEM_LICENSE}}\\\"\",\"set steam_webApiKey\":\"set steam_webApiKey \\\"{{server.build.env.STEAM_WEBAPIKEY}}\\\"\",\"sv_maxclients\":\"sv_maxclients \\\"{{server.build.env.MAX_PLAYERS}}\\\"\"}}}",
-        "startup": "{\"done\": [\"All ready!\", \"succeeded. Welcome!\"]}",
-        "logs": null,
-        "stop": "quit"
+    {
+      "env_variable": "SERVER_HOSTNAME",
+      "name": "Server Hostname",
+      "default_value": "My new FXServer Enhanced!",
+      "description": "Server browser name",
+      "rules": "required|string",
+      "user_viewable": true,
+      "user_editable": true,
+      "field_type": "text"
     },
-    "scripts": {
-        "installation": {
-            "script": "#!/bin/bash\nset -euo pipefail\napt-get update\napt-get install -y --no-install-recommends ca-certificates curl git tar xz-utils\ncd /mnt/server\nmkdir -p resources logs\ntmp=$(mktemp -d)\ntrap 'rm -rf \"$tmp\"' EXIT\ncurl -fsSL --proto '=https' --retry 3 \"$DOWNLOAD_URL\" -o \"$tmp/server.tar.xz\"\nmkdir \"$tmp/build\"\ntar -xJf \"$tmp/server.tar.xz\" -C \"$tmp/build\"\ntest -x \"$tmp/build/alpine/lib/ld-musl-x86_64.so.1\"\ntest -x \"$tmp/build/alpine/opt/cfx-server/cfx-server\"\ngit clone --quiet --depth 1 https://github.com/citizenfx/cfx-server-data.git \"$tmp/data\"\ncp -a \"$tmp/build/alpine\" ./\ncp -an \"$tmp/data/resources/.\" resources/\nif [ ! -e server.cfg ]; then\n    curl -fsSL --retry 3 https://raw.githubusercontent.com/ptero-eggs/game-eggs/main/gta/fivem/server.cfg -o \"$tmp/default.cfg\"\n    test -s \"$tmp/default.cfg\"\n    GAME_TYPE=gta5\n    if [ \"$TXHOST_GAME_NAME\" = redm ]; then GAME_TYPE=rdr3; fi\n    echo >> \"$tmp/default.cfg\"\n    echo \"set gamename $GAME_TYPE\" >> \"$tmp/default.cfg\"\n    mv \"$tmp/default.cfg\" server.cfg\nfi\necho \"FiveM Enhanced installation complete.\"\n",
-            "container": "ghcr.io/ptero-eggs/yolks:debian",
-            "entrypoint": "bash"
-        }
+    {
+      "env_variable": "DOWNLOAD_URL",
+      "name": "Enhanced artifact URL",
+      "default_value": "https://cfx-downloads.akamaized.net/prod/01a241fc-f60a-7d1e-bf9c-09b478267a2c/cfx-server_linux_x64.tar.xz",
+      "description": "Enhanced Linux x64 artifact archive used during installation.",
+      "rules": "required|url",
+      "user_viewable": true,
+      "user_editable": false,
+      "field_type": "text"
     },
-    "variables": [
-        {
-            "env_variable": "FIVEM_LICENSE",
-            "name": "FiveM license",
-            "default_value": "",
-            "description": "Server key from https://portal.cfx.re/",
-            "rules": "required|string",
-            "user_viewable": true,
-            "user_editable": true,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "MAX_PLAYERS",
-            "name": "Max Players",
-            "default_value": "48",
-            "description": "Player limit",
-            "rules": "required|integer|between:1,48",
-            "user_viewable": true,
-            "user_editable": true,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "SERVER_HOSTNAME",
-            "name": "Server Hostname",
-            "default_value": "My new FXServer Enhanced!",
-            "description": "Server browser name",
-            "rules": "required|string",
-            "user_viewable": true,
-            "user_editable": true,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "DOWNLOAD_URL",
-            "name": "Enhanced artifact URL",
-            "default_value": "https://downloads.cfx-services.net/prod/019f9529-ccf6-7142-99bd-5a6e35546a00/cfx-server_linux_x64.tar.xz",
-            "description": "Trusted HTTPS archive for Linux x64. Used during installation.",
-            "rules": "required|url",
-            "user_viewable": true,
-            "user_editable": false,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "STEAM_WEBAPIKEY",
-            "name": "Steam Web API Key",
-            "default_value": "none",
-            "description": "Steam API key or none",
-            "rules": "required|string",
-            "user_viewable": true,
-            "user_editable": true,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "TXHOST_TXA_PORT",
-            "name": "txAdmin Port",
-            "default_value": "40120",
-            "description": "Assign a separate TCP allocation.",
-            "rules": "required|integer|between:1,65535",
-            "user_viewable": true,
-            "user_editable": false,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "TXADMIN_ENABLE",
-            "name": "Enable txAdmin",
-            "default_value": "1",
-            "description": "1 starts txAdmin. 0 loads server.cfg directly.",
-            "rules": "required|in:0,1",
-            "user_viewable": true,
-            "user_editable": true,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "TXHOST_GAME_NAME",
-            "name": "Game Name",
-            "default_value": "fivem",
-            "description": "Game for txAdmin recipes",
-            "rules": "required|in:fivem,redm",
-            "user_viewable": true,
-            "user_editable": true,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "GAME_TYPE",
-            "name": "Game type",
-            "default_value": "",
-            "description": "Set during installation",
-            "rules": "nullable|string",
-            "user_viewable": false,
-            "user_editable": false,
-            "field_type": "text"
-        },
-        {
-            "env_variable": "TXHOST_DATA_PATH",
-            "name": "TXHOST DATA PATH",
-            "default_value": "/home/container/txData",
-            "description": "Persistent txAdmin data",
-            "rules": "required|string",
-            "user_viewable": false,
-            "user_editable": false,
-            "field_type": "text"
-        }
-    ]
+    {
+      "env_variable": "STEAM_WEBAPIKEY",
+      "name": "Steam Web API Key",
+      "default_value": "none",
+      "description": "Steam API key or none",
+      "rules": "required|string",
+      "user_viewable": true,
+      "user_editable": true,
+      "field_type": "text"
+    },
+    {
+      "env_variable": "TXHOST_TXA_PORT",
+      "name": "txAdmin Port",
+      "default_value": "40120",
+      "description": "Assign a separate TCP allocation.",
+      "rules": "required|integer|between:1,65535",
+      "user_viewable": true,
+      "user_editable": false,
+      "field_type": "text"
+    },
+    {
+      "env_variable": "TXADMIN_ENABLE",
+      "name": "Enable txAdmin",
+      "default_value": "1",
+      "description": "1 starts txAdmin. 0 loads server.cfg directly.",
+      "rules": "required|in:0,1",
+      "user_viewable": true,
+      "user_editable": true,
+      "field_type": "text"
+    },
+    {
+      "env_variable": "TXHOST_GAME_NAME",
+      "name": "Game",
+      "default_value": "fivem",
+      "description": "Fixed to FiveM for GTA V Enhanced; RedM is not supported by this egg.",
+      "rules": "required|in:fivem",
+      "user_viewable": false,
+      "user_editable": false,
+      "field_type": "text"
+    },
+    {
+      "env_variable": "GAME_TYPE",
+      "name": "Game type",
+      "default_value": "",
+      "description": "Set during installation",
+      "rules": "nullable|string",
+      "user_viewable": false,
+      "user_editable": false,
+      "field_type": "text"
+    },
+    {
+      "env_variable": "TXHOST_DATA_PATH",
+      "name": "TXHOST DATA PATH",
+      "default_value": "/home/container/txData",
+      "description": "Persistent txAdmin data",
+      "rules": "required|string",
+      "user_viewable": false,
+      "user_editable": false,
+      "field_type": "text"
+    }
+  ]
 }
