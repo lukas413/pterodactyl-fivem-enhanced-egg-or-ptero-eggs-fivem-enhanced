@@ -5,9 +5,9 @@
         "update_url": null
     },
     "exported_at": "2026-12-22T10:23:37+01:00",
-    "name": "FiveM Enhanced - Egg v2.1 (gamebuild fix)",
+    "name": "FiveM Enhanced - Egg v2.2 (E1099 fix)",
     "author": "parker@parkervcp.com",
-    "description": "Custom egg v2.1 for FiveM Enhanced with fd 4 workaround. Based on the supplied export. Removes forced Legacy game build so Enhanced uses its default. Not tested on a running FXServer.",
+    "description": "Custom egg v2.1 for FiveM Enhanced with fd 4 workaround. Based on the supplied export. Removes forced Legacy game build so Enhanced uses its default. Not tested on a running FXServer. Uses absolute Pterodactyl container paths to address txAdmin E1099.",
     "features": null,
     "tags": [
         "fivem"
@@ -16,7 +16,7 @@
         "ghcr.io/ptero-eggs/yolks:debian": "ghcr.io/ptero-eggs/yolks:debian"
     },
     "file_denylist": [],
-    "startup": "./alpine/lib/ld-musl-x86_64.so.1 --library-path \"./alpine/lib/:./alpine/usr/lib/\" -- ./alpine/opt/cfx-server/cfx-server +set citizen_dir \"$(pwd)/alpine/opt/cfx-server/citizen/\" +set sv_licenseKey \"{{FIVEM_LICENSE}}\" +set steam_webApiKey \"{{STEAM_WEBAPIKEY}}\" +set sv_maxclients \"{{MAX_PLAYERS}}\" $( [ \"$TXADMIN_ENABLE\" = \"1\" ] || printf %s '+exec server.cfg' ) 4</dev/null",
+    "startup": "/home/container/alpine/lib/ld-musl-x86_64.so.1 --library-path \"/home/container/alpine/lib/:/home/container/alpine/usr/lib/\" -- /home/container/alpine/opt/cfx-server/cfx-server +set citizen_dir \"/home/container/alpine/opt/cfx-server/citizen/\" +set sv_licenseKey \"{{FIVEM_LICENSE}}\" +set steam_webApiKey \"{{STEAM_WEBAPIKEY}}\" +set sv_maxclients \"{{MAX_PLAYERS}}\" $( [ \"$TXADMIN_ENABLE\" = \"1\" ] || printf %s '+exec server.cfg' ) 4</dev/null",
     "config": {
         "files": "{\"server.cfg\":{\"parser\":\"file\",\"find\":{\"endpoint_add_tcp\":\"endpoint_add_tcp \\\"0.0.0.0:{{server.build.default.port}}\\\"\",\"endpoint_add_udp\":\"endpoint_add_udp \\\"0.0.0.0:{{server.build.default.port}}\\\"\",\"sv_hostname\":\"sv_hostname \\\"{{server.build.env.SERVER_HOSTNAME}}\\\"\",\"set sv_licenseKey\":\"set sv_licenseKey \\\"{{server.build.env.FIVEM_LICENSE}}\\\"\",\"set steam_webApiKey\":\"set steam_webApiKey \\\"{{server.build.env.STEAM_WEBAPIKEY}}\\\"\",\"sv_maxclients\":\"sv_maxclients \\\"{{server.build.env.MAX_PLAYERS}}\\\"\"}}}",
         "startup": "{\"done\": [\"All ready!\", \"succeeded. Welcome!\"]}",
