@@ -1,0 +1,135 @@
+{
+    "_comment": "Custom revision of the supplied FiveM Enhanced egg. Original author listed below.",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-22T10:23:37+01:00",
+    "name": "FiveM Enhanced - Egg v2.1 (gamebuild fix)",
+    "author": "parker@parkervcp.com",
+    "description": "Custom egg v2.1 for FiveM Enhanced with fd 4 workaround. Based on the supplied export. Removes forced Legacy game build so Enhanced uses its default. Not tested on a running FXServer.",
+    "features": null,
+    "tags": [
+        "fivem"
+    ],
+    "docker_images": {
+        "ghcr.io/ptero-eggs/yolks:debian": "ghcr.io/ptero-eggs/yolks:debian"
+    },
+    "file_denylist": [],
+    "startup": "./alpine/lib/ld-musl-x86_64.so.1 --library-path \"./alpine/lib/:./alpine/usr/lib/\" -- ./alpine/opt/cfx-server/cfx-server +set citizen_dir \"$(pwd)/alpine/opt/cfx-server/citizen/\" +set sv_licenseKey \"{{FIVEM_LICENSE}}\" +set steam_webApiKey \"{{STEAM_WEBAPIKEY}}\" +set sv_maxclients \"{{MAX_PLAYERS}}\" $( [ \"$TXADMIN_ENABLE\" = \"1\" ] || printf %s '+exec server.cfg' ) 4</dev/null",
+    "config": {
+        "files": "{\"server.cfg\":{\"parser\":\"file\",\"find\":{\"endpoint_add_tcp\":\"endpoint_add_tcp \\\"0.0.0.0:{{server.build.default.port}}\\\"\",\"endpoint_add_udp\":\"endpoint_add_udp \\\"0.0.0.0:{{server.build.default.port}}\\\"\",\"sv_hostname\":\"sv_hostname \\\"{{server.build.env.SERVER_HOSTNAME}}\\\"\",\"set sv_licenseKey\":\"set sv_licenseKey \\\"{{server.build.env.FIVEM_LICENSE}}\\\"\",\"set steam_webApiKey\":\"set steam_webApiKey \\\"{{server.build.env.STEAM_WEBAPIKEY}}\\\"\",\"sv_maxclients\":\"sv_maxclients \\\"{{server.build.env.MAX_PLAYERS}}\\\"\"}}}",
+        "startup": "{\"done\": [\"All ready!\", \"succeeded. Welcome!\"]}",
+        "logs": null,
+        "stop": "quit"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -euo pipefail\napt-get update\napt-get install -y --no-install-recommends ca-certificates curl git tar xz-utils\ncd /mnt/server\nmkdir -p resources logs\ntmp=$(mktemp -d)\ntrap 'rm -rf \"$tmp\"' EXIT\ncurl -fsSL --proto '=https' --retry 3 \"$DOWNLOAD_URL\" -o \"$tmp/server.tar.xz\"\nmkdir \"$tmp/build\"\ntar -xJf \"$tmp/server.tar.xz\" -C \"$tmp/build\"\ntest -x \"$tmp/build/alpine/lib/ld-musl-x86_64.so.1\"\ntest -x \"$tmp/build/alpine/opt/cfx-server/cfx-server\"\ngit clone --quiet --depth 1 https://github.com/citizenfx/cfx-server-data.git \"$tmp/data\"\ncp -a \"$tmp/build/alpine\" ./\ncp -an \"$tmp/data/resources/.\" resources/\nif [ ! -e server.cfg ]; then\n    curl -fsSL --retry 3 https://raw.githubusercontent.com/ptero-eggs/game-eggs/main/gta/fivem/server.cfg -o \"$tmp/default.cfg\"\n    test -s \"$tmp/default.cfg\"\n    GAME_TYPE=gta5\n    if [ \"$TXHOST_GAME_NAME\" = redm ]; then GAME_TYPE=rdr3; fi\n    echo >> \"$tmp/default.cfg\"\n    echo \"set gamename $GAME_TYPE\" >> \"$tmp/default.cfg\"\n    mv \"$tmp/default.cfg\" server.cfg\nfi\necho \"FiveM Enhanced installation complete.\"\n",
+            "container": "ghcr.io/ptero-eggs/yolks:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "env_variable": "FIVEM_LICENSE",
+            "name": "FiveM license",
+            "default_value": "",
+            "description": "Server key from https://portal.cfx.re/",
+            "rules": "required|string",
+            "user_viewable": true,
+            "user_editable": true,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "MAX_PLAYERS",
+            "name": "Max Players",
+            "default_value": "48",
+            "description": "Player limit",
+            "rules": "required|integer|between:1,48",
+            "user_viewable": true,
+            "user_editable": true,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "SERVER_HOSTNAME",
+            "name": "Server Hostname",
+            "default_value": "My new FXServer Enhanced!",
+            "description": "Server browser name",
+            "rules": "required|string",
+            "user_viewable": true,
+            "user_editable": true,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "DOWNLOAD_URL",
+            "name": "Enhanced artifact URL",
+            "default_value": "https://downloads.cfx-services.net/prod/019f9529-ccf6-7142-99bd-5a6e35546a00/cfx-server_linux_x64.tar.xz",
+            "description": "Trusted HTTPS archive for Linux x64. Used during installation.",
+            "rules": "required|url",
+            "user_viewable": true,
+            "user_editable": false,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "STEAM_WEBAPIKEY",
+            "name": "Steam Web API Key",
+            "default_value": "none",
+            "description": "Steam API key or none",
+            "rules": "required|string",
+            "user_viewable": true,
+            "user_editable": true,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "TXHOST_TXA_PORT",
+            "name": "txAdmin Port",
+            "default_value": "40120",
+            "description": "Assign a separate TCP allocation.",
+            "rules": "required|integer|between:1,65535",
+            "user_viewable": true,
+            "user_editable": false,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "TXADMIN_ENABLE",
+            "name": "Enable txAdmin",
+            "default_value": "1",
+            "description": "1 starts txAdmin. 0 loads server.cfg directly.",
+            "rules": "required|in:0,1",
+            "user_viewable": true,
+            "user_editable": true,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "TXHOST_GAME_NAME",
+            "name": "Game Name",
+            "default_value": "fivem",
+            "description": "Game for txAdmin recipes",
+            "rules": "required|in:fivem,redm",
+            "user_viewable": true,
+            "user_editable": true,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "GAME_TYPE",
+            "name": "Game type",
+            "default_value": "",
+            "description": "Set during installation",
+            "rules": "nullable|string",
+            "user_viewable": false,
+            "user_editable": false,
+            "field_type": "text"
+        },
+        {
+            "env_variable": "TXHOST_DATA_PATH",
+            "name": "TXHOST DATA PATH",
+            "default_value": "/home/container/txData",
+            "description": "Persistent txAdmin data",
+            "rules": "required|string",
+            "user_viewable": false,
+            "user_editable": false,
+            "field_type": "text"
+        }
+    ]
+}
